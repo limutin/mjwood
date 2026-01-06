@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MJ WOOD Furniture Manufacturing - POS & Inventory System</title>
+    <!-- Google Fonts - Inter, Poppins, JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Poppins:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="pos-new-styles.css">
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <!-- jsPDF for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+
+<body>
+    <!-- Login Screen -->
+    <div id="login-screen" class="login-overlay">
+        <div class="login-card">
+            <div class="login-header">
+                <div class="login-logo">
+                    <img src="562848671_650556061267616_1261827666599385579_n.jpg" alt="MJ WOOD Logo">
+                </div>
+                <h2>MJ WOOD</h2>
+                <p>POS & Inventory System</p>
+            </div>
+            <form id="login-form" class="login-form">
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <input type="email" id="login-email" placeholder="Enter your email" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="login-password" placeholder="Enter your password" required>
+                </div>
+                <div id="login-error" class="login-error" style="display: none;">
+                    Invalid email or password.
+                </div>
+                <div class="login-actions">
+                    <button type="submit" class="btn btn-primary">LOGIN</button>
+                </div>
+            </form>
+            <div class="login-footer">
+                <p>&copy; 2026 MJ WOOD Furniture Manufacturing</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="container" style="display: none;">
+        <!-- Navigation -->
+        <nav class="navbar">
+            <div class="nav-brand">
+                <div class="logo-container">
+                    <img src="562848671_650556061267616_1261827666599385579_n.jpg" alt="MJ WOOD Logo" id="logo-img"
+                        onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                    <div style="display: none; font-size: 2rem;">🪵</div>
+                </div>
+                <div class="brand-text">
+                    <h1>MJ WOOD</h1>
+                    <p>Furniture Manufacturing - Duyong, Concepcion, San Simon, Pampanga</p>
+                </div>
+            </div>
+            <div class="nav-links">
+                <button class="nav-btn active" data-page="pos">POS</button>
+                <button class="nav-btn" data-page="inventory">Inventory</button>
+                <button class="nav-btn" data-page="items">Items</button>
+                <button class="nav-btn" data-page="transactions">Transactions</button>
+                <button class="nav-btn" data-page="reports">Reports</button>
+                <button class="nav-btn logout-btn" id="logout-btn">Logout</button>
+            </div>
+        </nav>
+
+        <!-- POS Page -->
+        <div id="pos-page" class="page active">
+            <!-- Header removed for compact UI -->
+
+            <div class="pos-layout">
+                <!-- Item Selection -->
+                <div class="pos-left">
+                    <div class="pos-selection-header">
+                        <h3>Select Items</h3>
+                    </div>
+
+                    <div class="pos-item-controls">
+                        <div class="pos-search-filter-container">
+                            <input type="text" id="pos-item-search" class="pos-search-input"
+                                placeholder="Search items by code...">
+                            <button class="pos-search-btn" id="pos-search-btn" title="Search">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <circle cx="11" cy="11" r="8"></circle>
+                                    <path d="m21 21-4.35-4.35"></path>
+                                </svg>
+                            </button>
+                        </div>
+                        <select id="pos-item-type-filter" class="pos-type-filter">
+                            <option value="all">All Types</option>
+                            <option value="lumber">Lumber</option>
+                            <option value="sahig">Sahig</option>
+                        </select>
+                    </div>
+
+                    <div class="item-selection-form">
+                        <div class="form-group">
+                            <label>Item</label>
+                            <div id="pos-item-list" class="pos-item-list">
+                                <div class="item-list-placeholder">Loading items...</div>
+                            </div>
+                        </div>
+
+                        <div id="selected-item-details" style="display: none;">
+                            <div class="form-row-modern">
+                                <div class="form-group-inline">
+                                    <label>Price:</label>
+                                    <span id="pos-item-price-display" class="item-info-display">₱0.00</span>
+                                </div>
+                                <div class="form-group-inline">
+                                    <label>Stock:</label>
+                                    <span id="pos-item-stock-display" class="item-info-display">0</span>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Quantity</label>
+                                <input type="number" id="pos-item-quantity" step="0.01" min="0.01" value="1"
+                                    class="qty-input">
+                            </div>
+
+                            <button class="btn btn-primary btn-block" id="add-to-pending-btn"
+                                onclick="addItemToPending(); return false;">+ Add Item</button>
+                        </div>
+                    </div>
+
+                    <!-- Pending Items List -->
+                    <div class="pending-items-section">
+                        <div class="pending-header">
+                            <h4>Items to Add</h4>
+                            <button class="btn btn-success btn-sm" id="add-all-to-cart-btn" disabled
+                                onclick="addAllPendingToCart(); return false;">Add All to
+                                Cart</button>
+                        </div>
+                        <div id="pending-items-list" class="pending-items-container">
+                            <p class="empty-state-small">No items selected yet</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cart -->
+                <div class="pos-right">
+                    <div class="cart-header">
+                        <h3>Shopping Cart</h3>
+                        <button class="btn btn-secondary btn-sm" id="clear-cart-btn"
+                            onclick="clearCart(); return false;">Clear All</button>
+                    </div>
+
+                    <div class="cart-items" id="cart-items">
+                        <p class="empty-state">Cart is empty</p>
+                    </div>
+
+                    <div class="cart-footer">
+                        <div class="cart-summary">
+                            <div class="summary-row total">
+                                <span>Total Amount:</span>
+                                <span id="total-amount">₱0.00</span>
+                            </div>
+                        </div>
+                        <button class="btn btn-success btn-large" id="checkout-btn"
+                            onclick="handleCheckoutClick(); return false;">Checkout</button>
+
+                        <!-- Payment Calculator (hidden by default) -->
+                        <div id="payment-calculator" style="display: none;">
+                            <div class="payment-calc-back">
+                                <button class="btn btn-secondary btn-sm"
+                                    onclick="hidePaymentCalculator(); return false;">
+                                    ← Back to Cart
+                                </button>
+                            </div>
+                            <div class="payment-calc-header">
+                                <h4>Payment Calculator</h4>
+                            </div>
+                            <div class="payment-calc-body">
+                                <!-- Loading Spinner -->
+                                <div id="payment-loading" class="payment-loading" style="display: none;">
+                                    <div class="spinner"></div>
+                                    <p>Processing payment...</p>
+                                </div>
+
+                                <div class="payment-total-display">
+                                    <label>Total Amount:</label>
+                                    <span id="payment-total-display" class="payment-total-value">₱0.00</span>
+                                </div>
+
+                                <div class="payment-change-display" id="payment-change-display">
+                                    <div class="change-label">Change:</div>
+                                    <div class="change-amount" id="payment-change-amount">₱0.00</div>
+                                </div>
+
+                                <div class="calculator-keypad">
+                                    <button class="calc-btn" onclick="calculatorInput('7')">7</button>
+                                    <button class="calc-btn" onclick="calculatorInput('8')">8</button>
+                                    <button class="calc-btn" onclick="calculatorInput('9')">9</button>
+                                    <button class="calc-btn calc-btn-clear" onclick="calculatorClear()">C</button>
+
+                                    <button class="calc-btn" onclick="calculatorInput('4')">4</button>
+                                    <button class="calc-btn" onclick="calculatorInput('5')">5</button>
+                                    <button class="calc-btn" onclick="calculatorInput('6')">6</button>
+                                    <button class="calc-btn calc-btn-delete" onclick="calculatorDelete()">⌫</button>
+
+                                    <button class="calc-btn" onclick="calculatorInput('1')">1</button>
+                                    <button class="calc-btn" onclick="calculatorInput('2')">2</button>
+                                    <button class="calc-btn" onclick="calculatorInput('3')">3</button>
+                                    <button class="calc-btn calc-btn-zero" onclick="calculatorInput('0')">0</button>
+
+                                    <button class="calc-btn" onclick="calculatorInput('.')">.</button>
+                                    <button class="calc-btn calc-btn-enter" onclick="calculatorEnter()"
+                                        id="calc-enter-btn">✓</button>
+                                </div>
+
+                                <div class="calculator-display-container">
+                                    <label>Amount Received (₱)</label>
+                                    <div class="calculator-display" id="payment-amount-display">0.00</div>
+                                </div>
+
+                                <div class="payment-actions">
+                                    <button class="btn btn-secondary" id="cancel-payment-btn">Cancel</button>
+                                    <button class="btn btn-success" id="complete-payment-btn" disabled>Confirm
+                                        Payment</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Transaction Receipt (hidden by default) -->
+                        <div id="transaction-receipt" style="display: none;">
+                            <div class="receipt-header">
+                                <h4>Transaction Receipt</h4>
+                                <button class="btn btn-sm btn-secondary" id="close-receipt-btn"
+                                    onclick="closeReceipt()">Close</button>
+                            </div>
+                            <div class="receipt-body" id="receipt-body">
+                                <!-- Receipt content will be generated here -->
+                            </div>
+                        </div>
+
+                        <div class="current-transaction-footer">
+                            <span>Transaction #<span id="transaction-number">---</span></span>
+                            <span id="transaction-date"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Inventory Page -->
+        <div id="inventory-page" class="page">
+            <div class="page-header">
+                <h2>Inventory Management</h2>
+                <button class="btn btn-primary" id="add-movement-btn">Add Movement</button>
+            </div>
+
+            <div class="inventory-stock-summary">
+                <div class="summary-header-with-legend">
+                    <h3>Current Stock Levels</h3>
+                    <div class="stock-legend">
+                        <span class="legend-item" title="Available stock is more than 50 units"><span
+                                class="dot high"></span> High Stock (>50)</span>
+                        <span class="legend-item" title="Available stock is between 20 and 50 units"><span
+                                class="dot mid"></span> Mid Stock (20-50)</span>
+                        <span class="legend-item" title="Available stock is less than 20 units"><span
+                                class="dot low"></span> Low Stock (<20)< /span>
+                    </div>
+                </div>
+                <div class="stock-table-container">
+                    <table class="stock-table">
+                        <thead>
+                            <tr>
+                                <th>Item Code</th>
+                                <th>Stock</th>
+                                <th>Unit</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stock-summary">
+                            <!-- Stock summary will be populated here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="inventory-controls">
+                <select id="movement-type-filter" class="filter-select">
+                    <option value="all">All Movements</option>
+                    <option value="in">Stock IN</option>
+                    <option value="out">Stock OUT</option>
+                </select>
+                <input type="date" id="date-filter" class="filter-input">
+                <button class="btn btn-secondary" id="apply-filter-btn">Apply Filter</button>
+            </div>
+
+            <div class="inventory-table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Item Code</th>
+                            <th>Type</th>
+                            <th>Quantity</th>
+                            <th>Unit</th>
+                            <th>Cost/Reason</th>
+                            <th>Reference</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inventory-movements">
+                        <!-- Movements will be populated here -->
+                    </tbody>
+                </table>
+                <div class="pagination-container" id="inventory-pagination">
+                    <!-- Pagination controls will be populated here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Items Management Page -->
+        <div id="items-page" class="page">
+            <div class="page-header">
+                <h2>Item Management</h2>
+                <div style="display: flex; gap: 1rem;">
+                    <button class="btn btn-primary" id="add-item-btn">Add New Item</button>
+                    <button class="btn btn-secondary" id="populate-items-btn"
+                        onclick="if(confirm('This will add all items from the pricing sheet. Continue?')) populateItems();">Populate
+                        All Items</button>
+                </div>
+            </div>
+
+            <div class="items-grid" id="items-grid">
+                <!-- Items will be populated here -->
+            </div>
+        </div>
+
+        <!-- Transactions History Page -->
+        <div id="transactions-page" class="page">
+            <div class="page-header">
+                <h2>Transaction History</h2>
+                <div style="display: flex; gap: 1rem; align-items: center;">
+                    <label style="font-weight: 500; font-size: 0.95rem;">Filter Date:</label>
+                    <input type="date" id="transaction-date-filter" class="filter-input">
+                </div>
+            </div>
+
+            <div class="transaction-summary" id="transaction-summary" style="display: none;">
+                <!-- Summary will be shown here -->
+            </div>
+
+            <div class="inventory-table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Transaction ID</th>
+                            <th>Date & Time</th>
+                            <th>Items</th>
+                            <th>Total Quantity</th>
+                            <th>Total Board Feet</th>
+                            <th>Total Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody id="transactions-list">
+                        <!-- Transactions will be populated here -->
+                    </tbody>
+                </table>
+                <div class="pagination-container" id="transactions-pagination"></div>
+            </div>
+        </div>
+
+        <!-- Reports Page -->
+        <div id="reports-page" class="page">
+            <div class="page-header">
+                <h2>Reports</h2>
+            </div>
+
+            <div class="report-tabs">
+                <button class="report-tab active" data-report="daily">Daily Report</button>
+                <button class="report-tab" data-report="weekly">Weekly Report</button>
+                <button class="report-tab" data-report="monthly">Monthly Report</button>
+            </div>
+
+            <div class="report-controls">
+                <div class="control-group">
+                    <label>Date:</label>
+                    <input type="date" id="report-date" class="filter-input">
+                </div>
+                <div class="control-group" id="weekly-controls" style="display: none;">
+                    <label>Week:</label>
+                    <input type="week" id="report-week" class="filter-input">
+                </div>
+                <div class="control-group" id="monthly-controls" style="display: none;">
+                    <label>Month:</label>
+                    <input type="month" id="report-month" class="filter-input">
+                </div>
+                <button class="btn btn-primary" id="generate-report-btn" style="display: none;">Generate Report</button>
+                <button class="btn btn-secondary" id="export-pdf-btn">Export PDF</button>
+                <button class="btn btn-secondary" id="export-excel-btn">Export Excel</button>
+            </div>
+
+            <div class="report-content" id="report-content">
+                <p class="empty-state">Select a report type and date range, then click "Generate Report"</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <!-- Payment Modal -->
+    <div id="payment-modal" class="modal">
+        <div class="modal-content modal-small">
+            <div class="modal-header">
+                <h3>Process Payment</h3>
+                <span class="close">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="payment-summary">
+                    <div class="payment-row">
+                        <span>Total Amount:</span>
+                        <span id="payment-total-amount" class="payment-total">₱0.00</span>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Amount Given (₱) *</label>
+                    <input type="number" id="payment-amount-given" step="0.01" min="0"
+                        placeholder="Enter amount received" autofocus>
+                </div>
+
+                <div class="payment-change-display" id="payment-change-section" style="display: none;">
+                    <div class="change-label">Change:</div>
+                    <div class="change-amount" id="payment-change-amount">₱0.00</div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" id="cancel-payment-btn">Cancel</button>
+                    <button type="button" class="btn btn-success" id="confirm-payment-btn" disabled>Complete
+                        Sale</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Item Modal -->
+    <div id="item-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Add/Edit Item</h3>
+                <span class="close">&times;</span>
+            </div>
+            <div class="modal-body">
+                <form id="item-form">
+                    <div class="form-group">
+                        <label>Thickness (inches) *</label>
+                        <input type="text" id="item-thickness" placeholder="e.g., 0.5, 1, 2, 1/2" required>
+                        <small>Enter as decimal (0.5) or fraction (1/2)</small>
+                    </div>
+                    <div class="form-group">
+                        <label>Width (inches) *</label>
+                        <input type="number" id="item-width" step="0.5" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Length (feet) *</label>
+                        <input type="number" id="item-length" step="0.5" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Unit Type *</label>
+                        <select id="item-unit-type" required>
+                            <option value="piece">Piece</option>
+                            <option value="bundle">Bundle (SAHIG)</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="bundle-group" style="display: none;">
+                        <label>Pieces per Bundle</label>
+                        <input type="number" id="item-pieces-per-bundle" value="10" min="1">
+                    </div>
+                    <div class="form-group">
+                        <label>Selling Price (₱) *</label>
+                        <input type="number" id="item-price" step="0.01" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Item Code</label>
+                        <input type="text" id="item-code" readonly>
+                        <small>Auto-generated from dimensions</small>
+                    </div>
+                    <div class="form-group">
+                        <label>Board Feet per Piece</label>
+                        <input type="text" id="item-board-feet" readonly>
+                        <small>Auto-calculated</small>
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-secondary" id="cancel-item-btn">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Item</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Movement Modal -->
+    <div id="movement-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Add Inventory Movement</h3>
+                <span class="close">&times;</span>
+            </div>
+            <div class="modal-body">
+                <form id="movement-form">
+                    <div class="form-group">
+                        <label>Movement Type *</label>
+                        <select id="movement-type" required>
+                            <option value="">Select type...</option>
+                            <option value="in">Stock IN</option>
+                            <option value="out">Stock OUT</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Item *</label>
+                        <select id="movement-item" required>
+                            <option value="">Select item...</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Quantity *</label>
+                        <input type="number" id="movement-quantity" step="0.01" min="0.01" required>
+                        <span id="movement-unit-display" class="unit-display"></span>
+                    </div>
+                    <div class="form-group" id="cost-group" style="display: none;">
+                        <label id="cost-label">Cost per Unit (₱)</label>
+                        <input type="number" id="movement-cost" step="0.01" min="0">
+                    </div>
+                    <div class="form-group">
+                        <label>Remarks *</label>
+                        <input type="text" id="movement-reference"
+                            placeholder="e.g., Supplier name, Receipt #, Damage reason..." required>
+                    </div>
+                    <div class="form-group">
+                        <label>Date *</label>
+                        <input type="datetime-local" id="movement-date" required>
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-secondary" id="cancel-movement-btn">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Movement</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+
+    <script src="firebase-config.js"></script>
+    <script src="populate-items.js"></script>
+    <script src="app.js"></script>
+</body>
+
+</html>
